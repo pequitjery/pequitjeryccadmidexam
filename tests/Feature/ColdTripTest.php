@@ -22,7 +22,9 @@ class ColdTripTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('cold-trips/index')
                 ->where('flash.success', 'Cold trip created successfully.')
-                ->has('trips.data', 1));
+                ->has('trips.data', 1)
+                ->has('trips.data.0.dispatch_time')
+                ->where('trips.data.0.arrival_time', null));
 
         $trip = ColdTrip::with(['truck', 'driver', 'cargoType', 'departureHub', 'destinationHub'])->firstOrFail();
 
@@ -64,6 +66,23 @@ class ColdTripTest extends TestCase
             ->assertRedirect(route('cold-trips.index'));
 
         $this->assertDatabaseCount('cold_trips', 0);
+    }
+
+    public function test_pending_trip_status_can_be_accepted(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->post(route('cold-trips.store'), [
+            ...$this->tripData(),
+            'max_logged_temp' => 8,
+        ]);
+        $trip = ColdTrip::firstOrFail();
+        $this->assertSame('Pending', $trip->temp_compliance_status);
+
+        $this->patch(route('cold-trips.accept', $trip))
+            ->assertRedirect(route('cold-trips.index'))
+            ->assertSessionHas('success', 'Cold trip status accepted.');
+
+        $this->assertSame('Accept', $trip->fresh()->temp_compliance_status);
     }
 
     public function test_dashboard_receives_live_trip_statistics(): void

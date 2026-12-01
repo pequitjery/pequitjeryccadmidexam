@@ -15,13 +15,18 @@ Route::get('/', function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->middleware('role:admin,driver')
         ->name('dashboard');
 
-    Route::resource('drivers', DriverController::class)->except('show');
-    Route::resource('cargo-types', CargoTypeController::class)->except('show');
-    Route::resource('hubs', HubController::class)->except('show');
-    Route::resource('trucks', TruckController::class);
-    Route::resource('cold-trips', ColdTripController::class);
+    Route::middleware('role:admin')->group(function () {
+        Route::resource('drivers', DriverController::class)->except('show');
+        Route::resource('cargo-types', CargoTypeController::class)->except('show');
+        Route::resource('hubs', HubController::class)->except('show');
+        Route::resource('trucks', TruckController::class);
+        Route::patch('cold-trips/{cold_trip}/accept', [ColdTripController::class, 'accept'])
+            ->name('cold-trips.accept');
+        Route::resource('cold-trips', ColdTripController::class);
+    });
 });
 
 require __DIR__.'/settings.php';

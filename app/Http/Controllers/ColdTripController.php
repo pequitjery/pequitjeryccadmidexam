@@ -56,6 +56,13 @@ class ColdTripController extends Controller
         return to_route('cold-trips.index')->with('success', 'Cold trip updated successfully.');
     }
 
+    public function accept(ColdTrip $coldTrip, ColdTripService $service): RedirectResponse
+    {
+        $service->accept($coldTrip);
+
+        return to_route('cold-trips.index')->with('success', 'Cold trip status accepted.');
+    }
+
     public function destroy(ColdTrip $coldTrip): RedirectResponse
     {
         $coldTrip->delete();

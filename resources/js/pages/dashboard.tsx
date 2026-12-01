@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle2, Clock3, Package, Plus, Thermometer, Truck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, Package, Plus, Thermometer, Truck, UsersRound } from 'lucide-react';
 
 type Trip = {
     id: number;
@@ -26,6 +26,7 @@ type DashboardProps = {
     pendingTrips: number;
     alertTrips: Trip[];
     recentTrips: Trip[];
+    drivers: { id: number; name: string }[];
 };
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
@@ -44,6 +45,7 @@ export default function Dashboard({
     pendingTrips,
     alertTrips,
     recentTrips,
+    drivers,
 }: DashboardProps) {
     const stats = [
         { label: 'Total trucks', value: totalTrucks, icon: Truck },
@@ -62,7 +64,7 @@ export default function Dashboard({
                 <div className="overflow-hidden rounded-3xl border border-neutral-800 bg-black p-6 text-white shadow-lg shadow-black/10">
                     <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                         <div>
-                            <p className="mb-2 text-sm font-medium uppercase tracking-[0.2em] text-neutral-300">Fleet overview</p>
+                            <p className="mb-2 text-sm font-medium tracking-[0.2em] text-neutral-300 uppercase">Fleet overview</p>
                             <h1 className="text-3xl font-bold tracking-tight">Cold chain dashboard</h1>
                             <p className="mt-2 max-w-xl text-sm text-neutral-300">
                                 Monitor refrigerated deliveries, performance trends, and temperature compliance across your fleet.
@@ -71,7 +73,7 @@ export default function Dashboard({
 
                         <div className="flex items-center gap-3">
                             <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-3 backdrop-blur-sm">
-                                <p className="text-xs uppercase tracking-wide text-neutral-300">Compliance</p>
+                                <p className="text-xs tracking-wide text-neutral-300 uppercase">Compliance</p>
                                 <p className="mt-1 text-2xl font-bold">{complianceRate}%</p>
                             </div>
                             <Button asChild className="bg-white text-black hover:bg-neutral-200">
@@ -99,6 +101,33 @@ export default function Dashboard({
                         </Card>
                     ))}
                 </div>
+
+                <Card className="border-0 bg-white shadow-sm ring-1 ring-neutral-200">
+                    <CardHeader className="flex flex-row items-center gap-3">
+                        <div className="rounded-lg bg-neutral-100 p-2 text-neutral-900">
+                            <UsersRound className="size-4" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg">Driver accounts</CardTitle>
+                            <p className="text-muted-foreground text-sm">
+                                {drivers.length} driver{drivers.length === 1 ? '' : 's'}
+                            </p>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        {drivers.length ? (
+                            <ul className="divide-y divide-neutral-200">
+                                {drivers.map((driver) => (
+                                    <li key={driver.id} className="py-2 text-sm font-medium text-neutral-800">
+                                        {driver.name}
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="text-muted-foreground text-sm">No driver accounts registered yet.</p>
+                        )}
+                    </CardContent>
+                </Card>
 
                 <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
                     <Card className="border-0 bg-white shadow-sm ring-1 ring-neutral-200">
@@ -140,7 +169,7 @@ export default function Dashboard({
                     <Card className="border-0 bg-neutral-950 text-white shadow-lg shadow-neutral-300">
                         <CardHeader className="flex flex-row items-center justify-between">
                             <CardTitle className="text-lg text-white">Operations snapshot</CardTitle>
-                            <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs uppercase tracking-wide text-neutral-100">Live</span>
+                            <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs tracking-wide text-neutral-100 uppercase">Live</span>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">

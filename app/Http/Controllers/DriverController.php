@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreDriverRequest;
+use App\Http\Requests\UpdateDriverRequest;
 use App\Models\Driver;
+use App\Services\DriverService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -17,6 +19,7 @@ class DriverController extends Controller
             'title' => 'Drivers',
             'singular' => 'Driver',
             'basePath' => '/drivers',
+            'deleteLinkedTrips' => true,
             'items' => Driver::query()
                 ->withCount('coldTrips')
                 ->orderBy('driver_name')
@@ -35,14 +38,9 @@ class DriverController extends Controller
         return $this->form('Add Driver', '/drivers', 'post', '');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreDriverRequest $request, DriverService $service): RedirectResponse
     {
-        $request->merge(['driver_name' => trim((string) $request->input('driver_name'))]);
-        $data = $request->validate([
-            'driver_name' => ['required', 'string', 'max:255', 'unique:drivers,driver_name'],
-        ]);
-
-        Driver::create($data);
+        $service->create($request->validated());
 
         return to_route('drivers.index')->with('success', 'Driver added successfully.');
     }
@@ -52,32 +50,26 @@ class DriverController extends Controller
         return $this->form('Edit Driver', "/drivers/{$driver->id}", 'put', $driver->driver_name);
     }
 
-    public function update(Request $request, Driver $driver): RedirectResponse
+    public function update(UpdateDriverRequest $request, Driver $driver, DriverService $service): RedirectResponse
     {
-        $request->merge(['driver_name' => trim((string) $request->input('driver_name'))]);
-        $data = $request->validate([
-            'driver_name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('drivers', 'driver_name')->ignore($driver->id),
-            ],
-        ]);
-
-        $driver->update($data);
+        $service->update($driver->id, $request->validated());
 
         return to_route('drivers.index')->with('success', 'Driver updated successfully.');
     }
 
     public function destroy(Driver $driver): RedirectResponse
     {
-        if ($driver->coldTrips()->exists()) {
-            return to_route('drivers.index')->with('error', 'This driver has cold trips and cannot be deleted.');
-        }
+        $deletedTrips = DB::transaction(function () use ($driver): int {
+            $deletedTrips = $driver->coldTrips()->delete();
+            $driver->delete();
 
-        $driver->delete();
+            return $deletedTrips;
+        });
 
-        return to_route('drivers.index')->with('success', 'Driver deleted successfully.');
+        return to_route('drivers.index')->with(
+            'success',
+            "Driver and {$deletedTrips} related cold trip(s) deleted successfully.",
+        );
     }
 
     private function form(string $title, string $action, string $method, string $value): Response

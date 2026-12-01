@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreCargoTypeRequest;
+use App\Http\Requests\UpdateCargoTypeRequest;
 use App\Models\CargoType;
+use App\Services\CargoTypeService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -17,6 +19,7 @@ class CargoTypeController extends Controller
             'title' => 'Cargo Types',
             'singular' => 'Cargo type',
             'basePath' => '/cargo-types',
+            'deleteLinkedTrips' => true,
             'items' => CargoType::query()
                 ->withCount('coldTrips')
                 ->orderBy('cargo_type')
@@ -35,14 +38,9 @@ class CargoTypeController extends Controller
         return $this->form('Add Cargo Type', '/cargo-types', 'post', '');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreCargoTypeRequest $request, CargoTypeService $service): RedirectResponse
     {
-        $request->merge(['cargo_type' => trim((string) $request->input('cargo_type'))]);
-        $data = $request->validate([
-            'cargo_type' => ['required', 'string', 'max:255', 'unique:cargo_types,cargo_type'],
-        ]);
-
-        CargoType::create($data);
+        $service->create($request->validated());
 
         return to_route('cargo-types.index')->with('success', 'Cargo type added successfully.');
     }
@@ -52,32 +50,30 @@ class CargoTypeController extends Controller
         return $this->form('Edit Cargo Type', "/cargo-types/{$cargoType->id}", 'put', $cargoType->cargo_type);
     }
 
-    public function update(Request $request, CargoType $cargoType): RedirectResponse
+    public function update(
+        UpdateCargoTypeRequest $request,
+        CargoType $cargoType,
+        CargoTypeService $service,
+    ): RedirectResponse
     {
-        $request->merge(['cargo_type' => trim((string) $request->input('cargo_type'))]);
-        $data = $request->validate([
-            'cargo_type' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('cargo_types', 'cargo_type')->ignore($cargoType->id),
-            ],
-        ]);
-
-        $cargoType->update($data);
+        $service->update($cargoType->id, $request->validated());
 
         return to_route('cargo-types.index')->with('success', 'Cargo type updated successfully.');
     }
 
     public function destroy(CargoType $cargoType): RedirectResponse
     {
-        if ($cargoType->coldTrips()->exists()) {
-            return to_route('cargo-types.index')->with('error', 'This cargo type is used by cold trips and cannot be deleted.');
-        }
+        $deletedTrips = DB::transaction(function () use ($cargoType): int {
+            $deletedTrips = $cargoType->coldTrips()->delete();
+            $cargoType->delete();
 
-        $cargoType->delete();
+            return $deletedTrips;
+        });
 
-        return to_route('cargo-types.index')->with('success', 'Cargo type deleted successfully.');
+        return to_route('cargo-types.index')->with(
+            'success',
+            "Cargo type and {$deletedTrips} related cold trip(s) deleted successfully.",
+        );
     }
 
     private function form(string $title, string $action, string $method, string $value): Response

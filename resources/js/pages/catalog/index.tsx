@@ -20,11 +20,12 @@ type Props = {
     title: string;
     singular: string;
     basePath: string;
+    deleteLinkedTrips?: boolean;
     items: Paginator;
     flash?: { success?: string; error?: string };
 };
 
-export default function CatalogIndex({ title, singular, basePath, items, flash }: Props) {
+export default function CatalogIndex({ title, singular, basePath, deleteLinkedTrips = false, items, flash }: Props) {
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: '/dashboard' },
         { title, href: basePath },
@@ -68,7 +69,6 @@ export default function CatalogIndex({ title, singular, basePath, items, flash }
                                 <thead>
                                     <tr className="text-muted-foreground border-b">
                                         <th className="p-3">{singular} name</th>
-                                        <th className="p-3">Cold trips</th>
                                         <th className="p-3">Actions</th>
                                     </tr>
                                 </thead>
@@ -76,7 +76,6 @@ export default function CatalogIndex({ title, singular, basePath, items, flash }
                                     {items.data.map((item) => (
                                         <tr key={item.id} className="border-b last:border-0">
                                             <td className="p-3 font-medium">{item.name}</td>
-                                            <td className="p-3">{item.cold_trips_count}</td>
                                             <td className="p-3">
                                                 <div className="flex gap-2">
                                                     <Button variant="outline" size="sm" asChild>
@@ -86,10 +85,22 @@ export default function CatalogIndex({ title, singular, basePath, items, flash }
                                                         variant="outline"
                                                         size="sm"
                                                         className="border-red-500 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                                        disabled={item.cold_trips_count > 0}
-                                                        title={item.cold_trips_count ? 'Cannot delete an entry used by cold trips' : undefined}
+                                                        disabled={!deleteLinkedTrips && item.cold_trips_count > 0}
+                                                        title={
+                                                            !deleteLinkedTrips && item.cold_trips_count
+                                                                ? 'Cannot delete an entry used by cold trips'
+                                                                : undefined
+                                                        }
                                                         onClick={() => {
-                                                            if (window.confirm(`Delete ${singular.toLowerCase()} "${item.name}"?`)) {
+                                                            const relatedTrips =
+                                                                deleteLinkedTrips && item.cold_trips_count
+                                                                    ? ` This will also delete ${item.cold_trips_count} related cold trip(s).`
+                                                                    : '';
+                                                            if (
+                                                                window.confirm(
+                                                                    `Delete ${singular.toLowerCase()} "${item.name}"?${relatedTrips} This cannot be undone.`,
+                                                                )
+                                                            ) {
                                                                 router.delete(`${basePath}/${item.id}`);
                                                             }
                                                         }}
@@ -102,7 +113,7 @@ export default function CatalogIndex({ title, singular, basePath, items, flash }
                                     ))}
                                     {!items.data.length && (
                                         <tr>
-                                            <td className="text-muted-foreground p-6 text-center" colSpan={3}>
+                                            <td className="text-muted-foreground p-6 text-center" colSpan={2}>
                                                 No {title.toLowerCase()} have been added yet.
                                             </td>
                                         </tr>

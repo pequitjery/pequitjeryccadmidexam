@@ -10,7 +10,7 @@ import {
     SidebarMenuItem,
     SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { type NavItem } from '@/types';
+import { type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { Box, LayoutGrid, Settings, Thermometer, Truck, UsersRound, Warehouse } from 'lucide-react';
 import AppLogo from './app-logo';
@@ -55,7 +55,11 @@ const settingsNavItem: NavItem = {
 };
 
 export function AppSidebar() {
-    const page = usePage();
+    const page = usePage<SharedData>();
+    const isDriver = page.props.auth.user.role === 'driver';
+    const navItems = isDriver
+        ? [{ title: 'Dashboard', url: '/dashboard', icon: LayoutGrid }]
+        : mainNavItems;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -78,7 +82,7 @@ export function AppSidebar() {
             <SidebarSeparator className="bg-sidebar-border mx-4 w-auto" />
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={navItems} />
             </SidebarContent>
 
             <SidebarFooter>

@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreHubRequest;
+use App\Http\Requests\UpdateHubRequest;
 use App\Models\Hub;
+use App\Services\HubService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -17,6 +19,7 @@ class HubController extends Controller
             'title' => 'Hubs',
             'singular' => 'Hub',
             'basePath' => '/hubs',
+            'deleteLinkedTrips' => true,
             'items' => Hub::query()
                 ->withCount(['departureTrips', 'destinationTrips'])
                 ->orderBy('hub_name')
@@ -35,14 +38,9 @@ class HubController extends Controller
         return $this->form('Add Hub', '/hubs', 'post', '');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreHubRequest $request, HubService $service): RedirectResponse
     {
-        $request->merge(['hub_name' => trim((string) $request->input('hub_name'))]);
-        $data = $request->validate([
-            'hub_name' => ['required', 'string', 'max:255', 'unique:hubs,hub_name'],
-        ]);
-
-        Hub::create($data);
+        $service->create($request->validated());
 
         return to_route('hubs.index')->with('success', 'Hub added successfully.');
     }
@@ -52,32 +50,27 @@ class HubController extends Controller
         return $this->form('Edit Hub', "/hubs/{$hub->id}", 'put', $hub->hub_name);
     }
 
-    public function update(Request $request, Hub $hub): RedirectResponse
+    public function update(UpdateHubRequest $request, Hub $hub, HubService $service): RedirectResponse
     {
-        $request->merge(['hub_name' => trim((string) $request->input('hub_name'))]);
-        $data = $request->validate([
-            'hub_name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('hubs', 'hub_name')->ignore($hub->id),
-            ],
-        ]);
-
-        $hub->update($data);
+        $service->update($hub->id, $request->validated());
 
         return to_route('hubs.index')->with('success', 'Hub updated successfully.');
     }
 
     public function destroy(Hub $hub): RedirectResponse
     {
-        if ($hub->departureTrips()->exists() || $hub->destinationTrips()->exists()) {
-            return to_route('hubs.index')->with('error', 'This hub is used by cold trips and cannot be deleted.');
-        }
+        $deletedTrips = DB::transaction(function () use ($hub): int {
+            $deletedTrips = $hub->departureTrips()->delete();
+            $deletedTrips += $hub->destinationTrips()->delete();
+            $hub->delete();
 
-        $hub->delete();
+            return $deletedTrips;
+        });
 
-        return to_route('hubs.index')->with('success', 'Hub deleted successfully.');
+        return to_route('hubs.index')->with(
+            'success',
+            "Hub and {$deletedTrips} related cold trip(s) deleted successfully.",
+        );
     }
 
     private function form(string $title, string $action, string $method, string $value): Response

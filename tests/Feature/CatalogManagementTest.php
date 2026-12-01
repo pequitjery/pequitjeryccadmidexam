@@ -103,7 +103,7 @@ class CatalogManagementTest extends TestCase
         $this->assertDatabaseMissing('hubs', ['id' => $hub->id]);
     }
 
-    public function test_catalog_entries_used_by_cold_trips_cannot_be_deleted(): void
+    public function test_driver_and_cargo_type_deletion_also_deletes_linked_trips(): void
     {
         $this->actingAs(User::factory()->create());
         $driver = Driver::create(['driver_name' => 'Alex Driver']);
@@ -116,34 +116,69 @@ class CatalogManagementTest extends TestCase
             'departure_hub_id' => $hub->id,
             'destination_hub_id' => $hub->id,
         ]);
+        $tripId = ColdTrip::firstOrFail()->id;
 
         $this->delete(route('drivers.destroy', $driver))
             ->assertRedirect(route('drivers.index'))
-            ->assertSessionHas('error');
+            ->assertSessionHas('success', 'Driver and 1 related cold trip(s) deleted successfully.');
+        $this->assertDatabaseMissing('drivers', ['id' => $driver->id]);
+        $this->assertDatabaseMissing('cold_trips', ['id' => $tripId]);
+
+        $secondTrip = ColdTrip::create([
+            'cargo_type_id' => $cargoType->id,
+            'departure_hub_id' => $hub->id,
+            'destination_hub_id' => $hub->id,
+        ]);
         $this->delete(route('cargo-types.destroy', $cargoType))
             ->assertRedirect(route('cargo-types.index'))
-            ->assertSessionHas('error');
+            ->assertSessionHas('success', 'Cargo type and 1 related cold trip(s) deleted successfully.');
+        $this->assertDatabaseMissing('cargo_types', ['id' => $cargoType->id]);
+        $this->assertDatabaseMissing('cold_trips', ['id' => $secondTrip->id]);
+
+        $departureTrip = ColdTrip::create([
+            'departure_hub_id' => $hub->id,
+            'destination_hub_id' => $hub->id,
+        ]);
+        $destinationTrip = ColdTrip::create([
+            'destination_hub_id' => $hub->id,
+        ]);
         $this->delete(route('hubs.destroy', $hub))
             ->assertRedirect(route('hubs.index'))
-            ->assertSessionHas('error');
+            ->assertSessionHas('success', 'Hub and 2 related cold trip(s) deleted successfully.');
 
-        $this->assertDatabaseHas('drivers', ['id' => $driver->id]);
-        $this->assertDatabaseHas('cargo_types', ['id' => $cargoType->id]);
-        $this->assertDatabaseHas('hubs', ['id' => $hub->id]);
+        $this->assertDatabaseMissing('hubs', ['id' => $hub->id]);
+        $this->assertDatabaseMissing('cold_trips', ['id' => $departureTrip->id]);
+        $this->assertDatabaseMissing('cold_trips', ['id' => $destinationTrip->id]);
     }
 
     public function test_catalog_names_must_be_unique_after_trimming(): void
     {
         $this->actingAs(User::factory()->create());
-        Driver::create(['driver_name' => 'Alex Driver']);
+        $driver = Driver::create(['driver_name' => 'Alex Driver']);
+        $otherDriver = Driver::create(['driver_name' => 'Morgan Driver']);
         CargoType::create(['cargo_type' => 'Fresh produce']);
-        Hub::create(['hub_name' => 'North Hub']);
+        $hub = Hub::create(['hub_name' => 'North Hub']);
+        $otherHub = Hub::create(['hub_name' => 'South Hub']);
 
         $this->post(route('drivers.store'), ['driver_name' => ' Alex Driver '])
             ->assertSessionHasErrors('driver_name');
+        $this->put(route('drivers.update', $otherDriver), ['driver_name' => ' Alex Driver '])
+            ->assertSessionHasErrors('driver_name');
+        $this->put(route('drivers.update', $driver), ['driver_name' => ' Alex Driver '])
+            ->assertRedirect(route('drivers.index'));
+        $this->put(route('drivers.update', $driver), ['driver_name' => ' Jamie Driver '])
+            ->assertRedirect(route('drivers.index'));
+        $this->assertSame('Jamie Driver', $driver->fresh()->driver_name);
         $this->post(route('cargo-types.store'), ['cargo_type' => ' Fresh produce '])
             ->assertSessionHasErrors('cargo_type');
         $this->post(route('hubs.store'), ['hub_name' => ' North Hub '])
             ->assertSessionHasErrors('hub_name');
+        $this->put(route('hubs.update', $otherHub), ['hub_name' => ' North Hub '])
+            ->assertSessionHasErrors('hub_name');
+        $this->put(route('hubs.update', $hub), ['hub_name' => ' North Hub '])
+            ->assertRedirect(route('hubs.index'));
+        $this->put(route('hubs.update', $hub), ['hub_name' => ' West Hub '])
+            ->assertRedirect(route('hubs.index'));
+        $this->assertSame('West Hub', $hub->fresh()->hub_name);
     }
 }

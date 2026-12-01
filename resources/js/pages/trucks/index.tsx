@@ -63,7 +63,6 @@ export default function TrucksIndex({ trucks, flash }: Props) {
                                 <thead>
                                     <tr className="text-muted-foreground border-b">
                                         <th className="p-3">License plate</th>
-                                        <th className="p-3">Cold trips</th>
                                         <th className="p-3">Actions</th>
                                     </tr>
                                 </thead>
@@ -71,7 +70,6 @@ export default function TrucksIndex({ trucks, flash }: Props) {
                                     {trucks.data.map((truck) => (
                                         <tr key={truck.id} className="border-b last:border-0">
                                             <td className="p-3 font-medium">{truck.truck_plate ?? 'Plate not recorded'}</td>
-                                            <td className="p-3">{truck.cold_trips_count}</td>
                                             <td className="p-3">
                                                 <div className="flex gap-2">
                                                     <Button variant="outline" size="sm" asChild>
@@ -84,10 +82,11 @@ export default function TrucksIndex({ trucks, flash }: Props) {
                                                         variant="outline"
                                                         size="sm"
                                                         className="border-red-500 text-red-600 hover:bg-red-50 hover:text-red-700"
-                                                        disabled={truck.cold_trips_count > 0}
-                                                        title={truck.cold_trips_count ? 'Cannot delete a truck with cold trips' : undefined}
                                                         onClick={() => {
-                                                            if (window.confirm(`Delete truck ${truck.truck_plate ?? ''}?`)) {
+                                                            const relatedTrips = truck.cold_trips_count
+                                                                ? ` This will also delete ${truck.cold_trips_count} related cold trip(s).`
+                                                                : '';
+                                                            if (window.confirm(`Delete truck ${truck.truck_plate ?? ''}?${relatedTrips} This cannot be undone.`)) {
                                                                 router.delete(`/trucks/${truck.id}`);
                                                             }
                                                         }}
@@ -100,7 +99,7 @@ export default function TrucksIndex({ trucks, flash }: Props) {
                                     ))}
                                     {!trucks.data.length && (
                                         <tr>
-                                            <td className="text-muted-foreground p-6 text-center" colSpan={3}>
+                                            <td className="text-muted-foreground p-6 text-center" colSpan={2}>
                                                 No trucks registered yet.
                                             </td>
                                         </tr>

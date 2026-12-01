@@ -90,4 +90,14 @@ class ColdTripService
             return $trip->refresh();
         });
     }
+
+    public function accept(ColdTrip $trip): ColdTrip
+    {
+        return DB::transaction(function () use ($trip) {
+            $trip = ColdTrip::query()->lockForUpdate()->findOrFail($trip->id);
+            $trip->update(['temp_compliance_status' => 'Accept']);
+
+            return $trip->refresh();
+        });
+    }
 }

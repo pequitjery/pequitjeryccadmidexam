@@ -8,6 +8,8 @@ import { Plus } from 'lucide-react';
 
 type Trip = {
     id: number;
+    dispatch_time: string | null;
+    arrival_time: string | null;
     required_temp_c: string | null;
     max_logged_temp: string | null;
     temp_compliance_status: string;
@@ -28,6 +30,10 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
     { title: 'Cold Trips', href: '/cold-trips' },
 ];
+
+function formatDateTime(value: string | null): string {
+    return value ? new Date(value).toLocaleString() : '—';
+}
 
 export default function ColdTripsIndex({ trips, flash }: Props) {
     return (
@@ -63,6 +69,8 @@ export default function ColdTripsIndex({ trips, flash }: Props) {
                                         <th className="p-3">Truck</th>
                                         <th className="p-3">Driver / cargo</th>
                                         <th className="p-3">Route</th>
+                                        <th className="p-3">Dispatch time</th>
+                                        <th className="p-3">Arrival time</th>
                                         <th className="p-3">Temperature</th>
                                         <th className="p-3">Status</th>
                                         <th className="p-3">Actions</th>
@@ -80,6 +88,8 @@ export default function ColdTripsIndex({ trips, flash }: Props) {
                                             <td className="p-3">
                                                 {trip.departure_hub?.hub_name ?? 'Unknown'} → {trip.destination_hub?.hub_name ?? 'Unknown'}
                                             </td>
+                                            <td className="p-3">{formatDateTime(trip.dispatch_time)}</td>
+                                            <td className="p-3">{formatDateTime(trip.arrival_time)}</td>
                                             <td className="p-3">
                                                 Req. {trip.required_temp_c ?? '—'}°C
                                                 <br />
@@ -98,6 +108,16 @@ export default function ColdTripsIndex({ trips, flash }: Props) {
                                                     <Button variant="outline" size="sm" asChild>
                                                         <Link href={`/cold-trips/${trip.id}/edit`}>Edit</Link>
                                                     </Button>
+                                                    {trip.temp_compliance_status === 'Pending' && (
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                router.patch(`/cold-trips/${trip.id}/accept`, {}, { preserveScroll: true })
+                                                            }
+                                                        >
+                                                            Accept
+                                                        </Button>
+                                                    )}
                                                     <Button
                                                         variant="outline"
                                                         size="sm"
@@ -112,7 +132,7 @@ export default function ColdTripsIndex({ trips, flash }: Props) {
                                     ))}
                                     {!trips.data.length && (
                                         <tr>
-                                            <td className="text-muted-foreground p-6 text-center" colSpan={6}>
+                                            <td className="text-muted-foreground p-6 text-center" colSpan={8}>
                                                 No cold trips recorded yet.
                                             </td>
                                         </tr>

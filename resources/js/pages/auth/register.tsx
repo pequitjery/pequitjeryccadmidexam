@@ -7,21 +7,28 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AuthLayout from '@/layouts/auth-layout';
 
-interface RegisterForm {
+interface RegisterForm extends Record<string, string> {
     name: string;
     email: string;
     password: string;
     password_confirmation: string;
+    role: string;
+    driver_id: string;
 }
 
-export default function Register() {
+type DriverOption = { id: number; driver_name: string };
+
+export default function Register({ isFirstAccount, drivers }: { isFirstAccount: boolean; drivers: DriverOption[] }) {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
         email: '',
         password: '',
         password_confirmation: '',
+        role: isFirstAccount ? 'admin' : 'driver',
+        driver_id: '',
     });
 
     const submit: FormEventHandler = (e) => {
@@ -70,12 +77,62 @@ export default function Register() {
                     </div>
 
                     <div className="grid gap-2">
+                        <Label htmlFor="role">Account type</Label>
+                        <Select value={data.role} onValueChange={(value) => setData('role', value)} disabled={processing || isFirstAccount}>
+                            <SelectTrigger id="role" tabIndex={3}>
+                                <SelectValue placeholder="Select an account type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {isFirstAccount ? (
+                                    <SelectItem value="admin">Admin</SelectItem>
+                                ) : (
+                                    <SelectItem value="driver">Driver</SelectItem>
+                                )}
+                            </SelectContent>
+                        </Select>
+                        <p className="text-muted-foreground text-sm">
+                            {isFirstAccount
+                                ? 'The first account is automatically assigned the Admin role.'
+                                : 'Only Driver accounts can register. Admin access is reserved for the first account.'}
+                        </p>
+                        <InputError message={errors.role} />
+                    </div>
+
+                    {!isFirstAccount && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="driver_id">Driver profile</Label>
+                            <Select
+                                value={data.driver_id}
+                                onValueChange={(value) => setData('driver_id', value)}
+                                disabled={processing || drivers.length === 0}
+                            >
+                                <SelectTrigger id="driver_id" tabIndex={4}>
+                                    <SelectValue placeholder="Select your driver profile" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {drivers.map((driver) => (
+                                        <SelectItem key={driver.id} value={String(driver.id)}>
+                                            {driver.driver_name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-muted-foreground text-sm">
+                                {drivers.length
+                                    ? 'Your account will only show trips assigned to this driver profile.'
+                                    : 'Ask an administrator to add your driver profile first.'}
+                            </p>
+                            <InputError message={errors.driver_id} />
+                        </div>
+                    )}
+
+                    <div className="grid gap-2">
                         <Label htmlFor="password">Password</Label>
                         <Input
                             id="password"
                             type="password"
                             required
-                            tabIndex={3}
+                            tabIndex={5}
                             autoComplete="new-password"
                             value={data.password}
                             onChange={(e) => setData('password', e.target.value)}
@@ -91,7 +148,7 @@ export default function Register() {
                             id="password_confirmation"
                             type="password"
                             required
-                            tabIndex={4}
+                            tabIndex={6}
                             autoComplete="new-password"
                             value={data.password_confirmation}
                             onChange={(e) => setData('password_confirmation', e.target.value)}
@@ -101,7 +158,12 @@ export default function Register() {
                         <InputError message={errors.password_confirmation} />
                     </div>
 
-                    <Button type="submit" className="mt-2 w-full" tabIndex={5} disabled={processing}>
+                    <Button
+                        type="submit"
+                        className="mt-2 w-full"
+                        tabIndex={7}
+                        disabled={processing || (!isFirstAccount && drivers.length === 0)}
+                    >
                         {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
                         Create account
                     </Button>
@@ -109,7 +171,7 @@ export default function Register() {
 
                 <div className="text-muted-foreground text-center text-sm">
                     Already have an account?{' '}
-                    <TextLink href={route('login')} tabIndex={6}>
+                    <TextLink href={route('login')} tabIndex={8}>
                         Log in
                     </TextLink>
                 </div>

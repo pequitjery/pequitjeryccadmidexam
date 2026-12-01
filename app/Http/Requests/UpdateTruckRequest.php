@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class UpdateTruckRequest extends FormRequest
 {
@@ -28,7 +27,6 @@ class UpdateTruckRequest extends FormRequest
                 'required',
                 'string',
                 'max:32',
-                Rule::unique('trucks', 'truck_plate')->ignore($this->route('truck')),
             ],
         ];
     }

@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateTruckRequest;
 use App\Models\Truck;
 use App\Services\TruckService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -62,13 +63,16 @@ class TruckController extends Controller
 
     public function destroy(Truck $truck): RedirectResponse
     {
-        if ($truck->coldTrips()->exists()) {
-            return to_route('trucks.index')
-                ->with('error', 'This truck has cold trips and cannot be deleted.');
-        }
+        $deletedTrips = DB::transaction(function () use ($truck): int {
+            $deletedTrips = $truck->coldTrips()->delete();
+            $truck->delete();
 
-        $truck->delete();
+            return $deletedTrips;
+        });
 
-        return to_route('trucks.index')->with('success', 'Truck deleted successfully.');
+        return to_route('trucks.index')->with(
+            'success',
+            "Truck and {$deletedTrips} related cold trip(s) deleted successfully.",
+        );
     }
 }
